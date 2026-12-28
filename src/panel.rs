@@ -1,10 +1,10 @@
-//! The front of the computer. Every position is in the pixels of a photograph of the real panel,
-//! 839 wide, so that the layout can be checked against it.
+//! The front of the computer. The lamps and controls are placed in the pixels of a photograph of
+//! the real console, 2000 wide, so that the layout can be checked against it.
 
 use bytemuck::{Pod, Zeroable};
 
 /// The part of the photograph's frame that the screen shows: left, top, width, height.
-pub const VIEW: [f32; 4] = [8.0, 6.0, 824.0, 330.0];
+pub const VIEW: [f32; 4] = [-2.0, 6.0, 844.0, 330.0];
 
 /// What a shape is. The numbers are the ones `panel.wgsl` knows.
 pub mod kind {
@@ -19,6 +19,10 @@ pub mod kind {
     pub const GLYPH: u32 = 8;
     pub const CAP: u32 = 9;
     pub const GLOW: u32 = 10;
+    pub const JEWEL: u32 = 11;
+    pub const FUSE: u32 = 12;
+    pub const STROKE: u32 = 13;
+    pub const BLADE: u32 = 14;
 }
 
 #[repr(C)]
@@ -43,38 +47,46 @@ const AMBER: u32 = 0xffb030;
 const RED: u32 = 0xff3820;
 const GREEN: u32 = 0x50ff70;
 
-pub const LEFT_COLUMNS: [f32; 17] = [
-    47.3, 59.8, 72.3, 85.0, 100.3, 112.5, 124.5, 137.0, 151.0, 163.5, 176.3, 188.8, 202.5, 215.0,
-    227.3, 239.3, 253.8,
+/// Where the photograph sits on the cabinet: its scale, and its top left corner.
+const SCALE: f32 = 0.41;
+const CORNER: [f32; 2] = [10.0, 52.0];
+/// The face of the panel, which the shader brushes.
+const FACE: u32 = 0x8b8c89;
+/// How large a lamp is.
+const LAMP: f32 = 13.5;
+
+const LEFT_COLUMNS: [f32; 17] = [
+    40.0, 69.5, 99.0, 131.0, 172.5, 202.5, 232.5, 262.5, 303.5, 334.0, 365.0, 396.5, 436.5, 466.5,
+    496.5, 527.5, 569.0,
 ];
-pub const LEFT_ROWS: [f32; 10] = [
-    73.3, 89.8, 106.3, 122.5, 139.0, 155.3, 171.5, 188.0, 204.3, 220.5,
+const LEFT_ROWS: [f32; 10] = [
+    35.0, 76.5, 118.0, 159.5, 200.5, 242.5, 283.5, 324.5, 365.5, 406.5,
 ];
 /// The row under the channel lamps: five groups of three, and one more.
 const SWITCH_ROW: [f32; 16] = [
-    58.8, 71.3, 83.8, 97.8, 109.8, 122.3, 136.8, 149.3, 161.8, 177.5, 189.5, 201.8, 215.3, 227.8,
-    239.8, 254.3,
+    71.5, 101.5, 134.0, 171.5, 204.0, 234.0, 274.0, 302.5, 334.0, 371.5, 404.0, 434.0, 471.5,
+    502.5, 534.0, 570.0,
 ];
-const MARK_ROW: [f32; 7] = [79.0, 152.0, 201.3, 214.8, 227.3, 239.8, 254.8];
-const TOGGLES: [f32; 9] = [54.5, 79.0, 103.5, 128.0, 152.5, 177.0, 201.3, 225.8, 249.5];
+const MARK_ROW: [f32; 7] = [125.0, 312.0, 435.0, 470.0, 501.0, 531.5, 571.5];
+const TOGGLES: [f32; 9] = [67.5, 129.0, 190.0, 251.5, 314.0, 373.5, 434.0, 496.0, 557.5];
 
 /// The columns of the middle of the panel, in groups of three from the highest bit down.
-pub const GROUPS: [[f32; 3]; 10] = [
-    [276.3, 288.0, 299.8],
-    [314.3, 326.8, 339.3],
-    [353.8, 366.0, 378.3],
-    [393.0, 405.3, 417.8],
-    [432.5, 444.3, 457.5],
-    [471.3, 483.0, 495.0],
-    [510.5, 522.3, 534.8],
-    [549.3, 561.5, 573.3],
-    [587.5, 600.0, 613.0],
-    [627.0, 639.0, 651.0],
+const GROUPS: [[f32; 3]; 10] = [
+    [624.0, 654.0, 684.0],
+    [722.5, 752.5, 782.5],
+    [822.5, 852.5, 882.5],
+    [921.0, 952.5, 982.5],
+    [1021.0, 1052.5, 1082.5],
+    [1120.0, 1151.5, 1182.5],
+    [1220.0, 1251.5, 1282.5],
+    [1322.0, 1353.0, 1385.0],
+    [1420.0, 1453.0, 1484.0],
+    [1521.5, 1554.0, 1585.0],
 ];
-/// The column of buttons at the right of the registers, each clearing its row.
-const CLEAR_COLUMN: f32 = 665.0;
-pub const MIDDLE_ROWS: [f32; 14] = [
-    73.3, 89.5, 105.8, 122.3, 138.8, 155.3, 171.3, 187.3, 203.8, 220.0, 236.3, 252.3, 268.5, 284.5,
+/// The column of lamps at the right of the registers, one for each row.
+const END_COLUMN: f32 = 1624.0;
+const MIDDLE_ROWS: [f32; 14] = [
+    35.0, 76.5, 118.0, 159.0, 200.0, 240.5, 281.5, 322.5, 364.0, 405.0, 446.5, 487.5, 528.0, 569.0,
 ];
 /// Which of the thirty positions, from the left, have a lamp in each of the top four rows.
 const TOP_ROWS: [&[usize]; 4] = [
@@ -110,14 +122,18 @@ pub struct Lamps {
     pub short: Vec<Vec<usize>>,
     /// Thirty bit registers, highest bit first.
     pub long: Vec<Vec<usize>>,
+    /// The lamp at the end of each register row, from the third row down.
+    pub ends: Vec<usize>,
     /// Load, phase step, op step and run modes, then the run lamp.
     pub modes: [usize; 5],
-    /// Blower and computer power.
-    pub power: [usize; 2],
+    /// Computer and blower power, and the program selected.
+    pub power: [usize; 3],
     pub count: usize,
 }
 
 pub struct Panel {
+    /// Whether positions are being given in the photograph's pixels.
+    photo: bool,
     /// Everything drawn, back to front.
     pub shapes: Vec<Shape>,
     pub lamps: Lamps,
@@ -126,12 +142,24 @@ pub struct Panel {
     /// The toggle switches' shapes, and the two pointers' shapes.
     pub toggles: Vec<usize>,
     pub pointers: [usize; 2],
+    /// The spring loaded switches: stop, phase repeat, automatic recovery and start.
+    pub keys: [usize; 4],
     /// The digits of the hour meter.
     pub meter: [usize; 5],
 }
 
 impl Panel {
     fn shape(&mut self, kind: u32, x: f32, y: f32, hw: f32, hh: f32) -> usize {
+        let (x, y, hw, hh) = if self.photo {
+            (
+                CORNER[0] + x * SCALE,
+                CORNER[1] + y * SCALE,
+                hw * SCALE,
+                hh * SCALE,
+            )
+        } else {
+            (x, y, hw, hh)
+        };
         self.shapes.push(Shape {
             pos: [x, y],
             half: [hw, hh],
@@ -156,7 +184,7 @@ impl Panel {
         self.lamps.count - 1
     }
 
-    /// Lettering centered on a point, `height` pixels of the photograph tall.
+    /// Lettering centered on a point, `height` tall.
     fn text(&mut self, text: &str, x: f32, y: f32, height: f32, color: u32) {
         let pitch = height * 6.0 / 7.0;
         let start = x - pitch * (text.chars().count() as f32 - 1.0) / 2.0;
@@ -164,6 +192,13 @@ impl Panel {
             if c != ' ' {
                 self.glyph(c, start + pitch * i as f32, y, height, color);
             }
+        }
+    }
+
+    /// Several labels of the same size.
+    fn labels(&mut self, height: f32, labels: &[(&str, f32, f32)]) {
+        for &(text, x, y) in labels {
+            self.text(text, x, y, height, INK);
         }
     }
 
@@ -183,7 +218,7 @@ impl Panel {
         let lower = bits[4..]
             .iter()
             .fold(0u32, |all, &r| all << 5 | u32::from(r));
-        let dim = u32::from(color != INK);
+        let dim = u32::from(color == PAPER);
         let shape = &mut self.shapes[at];
         shape.data = upper | dim << 24;
         shape.extra = lower;
@@ -191,24 +226,29 @@ impl Panel {
 
     pub fn new() -> Self {
         let mut panel = Self {
+            photo: false,
             shapes: Vec::new(),
             lamps: Lamps::default(),
             lit: Vec::new(),
             toggles: Vec::new(),
             pointers: [0; 2],
             meter: [0; 5],
+            keys: [0; 4],
         };
         panel.cabinet();
+        panel.photo = true;
         panel.channel_side();
         panel.register_side();
         panel.control_side();
+        panel.plaque();
+        panel.photo = false;
         panel.glows();
         panel
     }
 
     fn cabinet(&mut self) {
         // The cabinet, the panel's raised frame, its face and the hinge along the top.
-        self.color_box(420.0, 171.0, 426.0, 420.0, 0x3c4043);
+        self.color_box(420.0, 171.0, 440.0, 420.0, 0x3c4043);
         // A plate above the panel, and the fronts of the logic drawers below it.
         self.color_box(420.0, -24.0, 112.0, 13.0, 0x1b1d1f);
         self.text("DIGITAL DATA COMPUTER", 420.0, -28.0, 7.0, PAPER);
@@ -225,30 +265,24 @@ impl Panel {
                 self.color_box(255.0 + 10.0 * i as f32, y, 1.6, 9.0, 0x2a2c2e);
             }
         }
-        self.color_box(420.0, 179.0, 408.0, 143.0, 0xb4b6b3);
-        self.color_box(420.0, 180.0, 398.0, 134.0, 0x9a9d99);
-        self.color_box(420.0, 29.0, 408.0, 8.0, 0xa9aba9);
-        for i in 0..62 {
-            self.color_box(20.0 + 13.0 * i as f32, 29.0, 0.6, 8.0, 0x6b6e6d);
-        }
-        for x in [31.0, 135.0, 279.0, 423.0, 567.0, 700.0, 808.0] {
-            self.shape(kind::SCREW, x, 49.0, 3.0, 3.0);
-            self.shape(kind::SCREW, x, 303.0, 3.0, 3.0);
-        }
-        for y in [112.0, 185.0, 258.0] {
-            self.shape(kind::SCREW, 28.0, y, 3.0, 3.0);
-            self.shape(kind::SCREW, 813.0, y, 3.0, 3.0);
+        self.color_box(420.0, 184.0, 422.0, 148.0, 0xb4b6b3);
+        self.color_box(420.0, 180.0, 414.0, 134.0, FACE);
+        self.color_box(420.0, 29.0, 422.0, 8.0, 0xa9aba9);
+        for i in 0..64 {
+            self.color_box(10.5 + 13.0 * i as f32, 29.0, 0.6, 8.0, 0x6b6e6d);
         }
     }
 
     fn channel_side(&mut self) {
-        for (i, name) in ["CHASSIS 1", "CHASSIS 2", "CHASSIS 3", "CHASSIS 4"]
-            .iter()
-            .enumerate()
-        {
-            let x = (LEFT_COLUMNS[i * 4] + LEFT_COLUMNS[i * 4 + 3]) / 2.0;
-            self.text(name, x, 62.0, 5.0, INK);
-        }
+        self.labels(
+            12.0,
+            &[
+                ("CHASSIS 1", 85.0, 13.0),
+                ("CHASSIS 2", 217.0, 13.0),
+                ("CHASSIS 3", 350.0, 13.0),
+                ("CHASSIS 4", 482.0, 13.0),
+            ],
+        );
         for (row, &y) in LEFT_ROWS.iter().enumerate() {
             let mut ids = Vec::with_capacity(16);
             for (column, &x) in LEFT_COLUMNS[..16].iter().enumerate() {
@@ -261,9 +295,9 @@ impl Panel {
                 } else {
                     kind::DARK_LAMP
                 };
-                ids.push(self.lamp(style, x, y, 5.4, NEON));
+                ids.push(self.lamp(style, x, y, LAMP, NEON));
             }
-            let end = self.lamp(kind::PALE_LAMP, LEFT_COLUMNS[16], y, 4.6, NEON);
+            let end = self.lamp(kind::PALE_LAMP, LEFT_COLUMNS[16], y, LAMP, NEON);
             if let Ok(word) = <[usize; 16]>::try_from(ids.as_slice()) {
                 self.lamps.channels.push(word);
                 self.lamps.channel_marks.push(end);
@@ -278,24 +312,80 @@ impl Panel {
             } else {
                 kind::DARK_LAMP
             };
-            let id = self.lamp(style, x, 237.0, 5.4, NEON);
+            let id = self.lamp(style, x, 446.5, LAMP, NEON);
             self.lamps.control.push(id);
         }
+        // The names of the rows, two lines each, beside their end lamps.
+        let rows = [
+            ["EF", "ACK"],
+            ["ID", "ACK"],
+            ["OD", "ACT"],
+            ["OD", "MON"],
+            ["ID", "ACT"],
+            ["ID", "MON"],
+            ["EF", "ACT"],
+            ["EF", "MON"],
+            ["MN", "PRI"],
+            ["SUB", "PRI"],
+        ];
+        for (&y, [first, second]) in LEFT_ROWS.iter().zip(rows) {
+            self.text(first, 598.0, y - 6.0, 10.0, INK);
+            self.text(second, 598.0, y + 8.0, 10.0, INK);
+        }
+        self.text("P", 594.0, 446.5, 10.0, INK);
+        // Channel numbers, in octal.
+        for (column, &x) in LEFT_COLUMNS[..16].iter().enumerate() {
+            let number = if column < 8 { 17 - column } else { 15 - column };
+            self.text(&number.to_string(), x, 55.0, 9.0, INK);
+            self.text(&number.to_string(), x, 345.0, 9.0, INK);
+        }
+        for (column, name) in [
+            (0, "RTC"),
+            (1, "FI"),
+            (2, "EF"),
+            (3, "OD"),
+            (4, "ID"),
+            (8, "FI"),
+            (9, "EF"),
+            (10, "OD"),
+            (11, "ID"),
+            (12, "FM"),
+            (13, "EIM"),
+            (14, "EFM"),
+            (15, "ODM"),
+        ] {
+            self.text(name, LEFT_COLUMNS[column], 386.0, 10.0, INK);
+        }
+        self.text("TRANS", 248.0, 406.5, 11.0, INK);
         for &x in MARK_ROW.iter() {
-            let id = self.lamp(kind::DARK_LAMP, x, 253.3, 5.4, RED);
+            let id = self.lamp(kind::JEWEL, x, 488.0, 15.0, RED);
             self.lamps.marks.push(id);
         }
-        self.text("DISCONNECT", 71.0, 246.0, 4.0, INK);
-        self.text("JUMP", 149.0, 246.0, 4.0, INK);
-        self.text("STOP", 254.0, 246.0, 4.0, INK);
+        self.labels(
+            11.0,
+            &[
+                ("DISCONNECT", 128.0, 468.0),
+                ("JUMP", 314.0, 468.0),
+                ("STOP", 574.0, 468.0),
+                ("4", 436.0, 507.0),
+                ("5", 470.0, 507.0),
+                ("6", 501.0, 507.0),
+                ("7", 532.0, 507.0),
+            ],
+        );
         for (&x, name) in TOGGLES
             .iter()
             .zip(["RTC", "ADV P", "B7", "1", "2", "3", "5", "6", "7"])
         {
-            let at = self.shape(kind::TOGGLE, x, 282.0, 6.0, 9.0);
+            let at = self.shape(kind::TOGGLE, x, 557.0, 17.0, 26.0);
             self.toggles.push(at);
-            self.text(name, x, 296.0, 4.6, INK);
+            self.text(name, x + 5.0, 590.0, 11.0, INK);
         }
+    }
+
+    /// A test point, where test equipment is clipped on.
+    fn test_point(&mut self, x: f32, y: f32) {
+        self.shape(kind::CAP, x, y, 6.5, 6.5);
     }
 
     fn register_side(&mut self) {
@@ -305,124 +395,312 @@ impl Panel {
                 .iter()
                 .map(|&at| {
                     let style = group_style(at / 3);
-                    self.lamp(style, GROUPS[at / 3][at % 3], MIDDLE_ROWS[row], 5.4, NEON)
+                    self.lamp(style, GROUPS[at / 3][at % 3], MIDDLE_ROWS[row], LAMP, NEON)
                 })
                 .collect();
             self.lamps.timing.push(ids);
             self.lamps.places.push(columns);
         }
-        self.text("MAIN TIMING", 418.0, 64.0, 4.0, INK);
-        self.text("CLOCK PHASE", 537.0, 122.5, 4.0, INK);
+        self.labels(
+            11.0,
+            &[
+                ("READ Y", 669.0, 141.0),
+                ("STORE Y", 775.0, 141.0),
+                ("INTERCHANGE", 921.0, 141.0),
+                ("MUL/DIV", 990.0, 66.0),
+                ("SEQ", 990.0, 84.0),
+                ("SUB", 978.0, 112.0),
+                ("SEQ", 978.0, 126.0),
+                ("CLOCK", 1114.0, 152.0),
+                ("PHASE", 1114.0, 166.0),
+                ("MAIN", 1627.0, 24.0),
+                ("TIMING", 1627.0, 38.0),
+                ("ACTIVE", 1627.0, 66.0),
+                ("SEQ", 1627.0, 80.0),
+            ],
+        );
+        self.text("EF", 663.0, 58.0, 8.0, INK);
+        self.text("DESIGNATORS", 663.0, 70.0, 8.0, INK);
         // Below them on the right, four fifteen bit registers beside the two selector knobs.
-        for (row, name) in (4..8).zip(["K", "S", "R", "P"]) {
+        for (row, name) in (4..8).zip(["C", "R", "B", "S"]) {
             let y = MIDDLE_ROWS[row];
             // The first of these rows runs the whole width.
             let first = if row == 4 { 0 } else { 5 };
             let ids: Vec<usize> = (first..10)
                 .flat_map(|group| (0..3).map(move |bit| (group, bit)))
-                .map(|(group, bit)| self.lamp(group_style(group), GROUPS[group][bit], y, 5.4, NEON))
+                .map(|(group, bit)| {
+                    self.lamp(group_style(group), GROUPS[group][bit], y, LAMP, NEON)
+                })
                 .collect();
             if row == 4 {
                 self.lamps.long.push(ids);
             } else {
                 self.lamps.short.push(ids);
             }
-            self.shape(kind::BUTTON, CLEAR_COLUMN, y, 4.6, 4.6);
-            self.text(name, CLEAR_COLUMN + 9.0, y, 4.6, INK);
+            self.text(name, 1647.0, y, 12.0, INK);
         }
-        for (i, x) in [343.8, 390.0].into_iter().enumerate() {
-            self.pointers[i] = self.shape(kind::POINTER, x, 171.0, 11.0, 13.0);
-            self.text("C1 C2 C3 C4", x, 155.0, 3.6, INK);
+        for &y in &MIDDLE_ROWS[2..] {
+            let id = self.lamp(kind::PALE_LAMP, END_COLUMN, y, LAMP, NEON);
+            self.lamps.ends.push(id);
         }
-        for (row, name) in (8..14).zip(["C", "Q", "A", "X", "Z", "U"]) {
+        self.text("K3", 1648.0, MIDDLE_ROWS[2], 12.0, INK);
+        self.text("K2", 1648.0, MIDDLE_ROWS[3], 12.0, INK);
+        for (i, x) in [792.5, 912.0].into_iter().enumerate() {
+            self.pointers[i] = self.shape(kind::POINTER, x, 285.0, 27.0, 32.0);
+            for (j, name) in ["C1", "C2", "C3", "C4"].into_iter().enumerate() {
+                let aside = j as f32 - 1.5;
+                let y = 231.0 + 5.0 * aside * aside;
+                self.text(name, x + 22.0 * aside, y, 10.0, INK);
+            }
+            self.test_point(x - 38.0, 289.0);
+            self.test_point(x + 38.0, 289.0);
+        }
+        for (row, name) in (8..14).zip(["Q", "A", "D", "X", "Z", "U"]) {
             let y = MIDDLE_ROWS[row];
             let ids = (0..30)
-                .map(|at| self.lamp(group_style(at / 3), GROUPS[at / 3][at % 3], y, 5.4, NEON))
+                .map(|at| self.lamp(group_style(at / 3), GROUPS[at / 3][at % 3], y, LAMP, NEON))
                 .collect();
             self.lamps.long.push(ids);
-            self.shape(kind::BUTTON, CLEAR_COLUMN, y, 4.6, 4.6);
-            self.text(name, CLEAR_COLUMN + 9.0, y, 4.6, INK);
+            self.text(name, 1647.0, y, 12.0, INK);
         }
-        // Bit numbers under the top and bottom of the registers.
         for at in 0..30 {
             let number = (29 - at).to_string();
             let x = GROUPS[at / 3][at % 3];
-            self.text(&number, x, 146.8, 3.0, INK);
-            self.text(&number, x, 292.5, 3.0, INK);
+            for y in [219.0, 383.0, 548.0] {
+                self.text(&number, x, y, 9.0, INK);
+            }
+        }
+        for (x, y) in [
+            (628.0, 247.0),
+            (1080.0, 247.0),
+            (628.0, 329.0),
+            (1080.0, 329.0),
+            (1002.0, 97.0),
+            (1185.0, 56.0),
+            (1185.0, 137.0),
+            (1400.0, 56.0),
+            (1400.0, 137.0),
+            (1650.0, 178.0),
+            (1650.0, 302.0),
+            (1650.0, 383.0),
+            (1650.0, 467.0),
+            (1650.0, 549.0),
+        ] {
+            self.test_point(x, y);
         }
     }
 
+    fn fuse(&mut self, x: f32, y: f32) {
+        self.shape(kind::FUSE, x, y, 23.0, 23.0);
+    }
+
+    fn jewel(&mut self, x: f32, y: f32, radius: f32, color: u32) -> usize {
+        self.lamp(kind::JEWEL, x, y, radius, color)
+    }
+
     fn control_side(&mut self) {
-        // The line between the lamps and the controls.
-        self.color_box(678.0, 180.0, 0.5, 130.0, 0x6b6e6d);
-        for x in [723.8, 743.8, 764.5] {
-            self.shape(kind::CAP, x, 83.0, 8.0, 8.0);
-            self.text("FUSE", x, 83.0, 3.6, PAPER);
+        for x in [1782.5, 1837.5, 1892.5] {
+            self.fuse(x, 54.0);
         }
-        self.text("PRIMARY POWER", 744.0, 69.0, 4.4, INK);
-        for x in [693.8, 713.0, 733.8, 754.5, 774.0, 795.0] {
-            self.shape(kind::CAP, x, 111.8, 8.0, 8.0);
-            self.text("FUSE", x, 111.8, 3.6, PAPER);
+        for x in [1697.5, 1752.5, 1807.5, 1862.5, 1917.5, 1972.5] {
+            self.fuse(x, 128.0);
         }
-        self.text("REGULATED", 723.0, 98.0, 4.0, INK);
-        self.text("UNREGULATED", 778.0, 98.0, 4.0, INK);
-        for (x, name) in [(698.8, "INPUT"), (780.0, "BLOWER")] {
-            self.shape(kind::DIAL, x, 141.0, 13.0, 13.0);
-            self.text(name, x, 158.0, 4.0, INK);
+        self.labels(
+            10.0,
+            &[
+                ("PRIMARY", 1830.0, 10.0),
+                ("26 VDC", 1776.0, 31.0),
+                ("90 VDC", 1865.0, 20.0),
+                ("54 VDC", 1865.0, 31.0),
+                ("1 AMP", 1830.0, 83.0),
+                ("115V", 1748.0, 91.0),
+                ("REGULATED", 1748.0, 104.0),
+                ("115V", 1915.0, 91.0),
+                ("UNREGULATED", 1915.0, 104.0),
+                ("15 AMP", 1828.0, 156.0),
+                ("ON", 1813.0, 185.0),
+                ("OFF", 1813.0, 228.0),
+                ("COMPUTER", 1760.0, 243.0),
+                ("POWER", 1760.0, 255.0),
+                ("BLOWER", 1880.0, 243.0),
+                ("POWER", 1880.0, 255.0),
+            ],
+        );
+        for (i, x) in [1717.5, 1936.0].into_iter().enumerate() {
+            self.lamps.power[i] = self.jewel(x, 205.0, 33.0, GREEN);
         }
-        for (i, x) in [723.8, 751.8].into_iter().enumerate() {
-            self.shape(kind::TOGGLE, x, 141.0, 4.5, 7.0);
-            self.lamps.power[i] = self.lamp(kind::DARK_LAMP, x, 126.0, 3.8, GREEN);
+        for x in [1777.0, 1850.0] {
+            let at = self.shape(kind::TOGGLE, x, 205.0, 17.0, 17.0);
+            // These two lie on their sides.
+            self.shapes[at].level = 2.0;
         }
-        for (x, name) in [(692.0, "FAULT"), (712.0, "CHECK"), (732.0, "LOCAL")] {
-            self.lamp(kind::DARK_LAMP, x, 169.0, 5.4, RED);
-            self.text(name, x, 179.0, 3.4, INK);
-        }
-        for (x, name) in [(702.0, "OVERTEMP"), (732.0, "WARNING")] {
-            self.shape(kind::BUTTON, x, 194.0, 5.4, 5.4);
-            self.text(name, x, 204.0, 3.4, INK);
-        }
-        // The elapsed time meter.
-        self.color_box(769.0, 186.0, 20.0, 20.0, 0x17191a);
+        // Fault, marginal check, local control and overtemperature stay dark: all is well.
         for (x, y) in [
-            (753.0, 170.0),
-            (785.0, 170.0),
-            (753.0, 202.0),
-            (785.0, 202.0),
+            (1715.0, 275.0),
+            (1772.0, 275.0),
+            (1828.0, 275.0),
+            (1742.0, 341.0),
         ] {
-            self.shape(kind::SCREW, x, y, 2.4, 2.4);
+            self.jewel(x, y, 17.0, RED);
         }
-        self.text("ON TIME", 769.0, 175.0, 3.6, PAPER);
-        self.text("HOURS", 769.0, 197.0, 3.6, PAPER);
-        self.color_box(769.0, 186.0, 14.0, 5.0, 0xd8d8cc);
+        self.labels(
+            8.5,
+            &[
+                ("FAULT", 1713.0, 298.0),
+                ("MARGINAL", 1772.0, 298.0),
+                ("CHECK", 1772.0, 309.0),
+                ("LOCAL", 1829.0, 298.0),
+                ("CONTROL", 1829.0, 309.0),
+                ("OVERTEMP", 1738.0, 320.0),
+                ("WARNING", 1742.0, 363.0),
+                ("RUN", 1828.0, 363.0),
+                ("COMPUTER", 1922.0, 377.0),
+                ("ON TIME", 1922.0, 388.0),
+            ],
+        );
+        // The elapsed time meter.
+        self.color_box(1922.5, 322.0, 49.0, 48.0, 0x17191a);
+        for (x, y) in [
+            (1886.0, 286.0),
+            (1959.0, 286.0),
+            (1886.0, 358.0),
+            (1959.0, 358.0),
+        ] {
+            self.shape(kind::SCREW, x, y, 6.0, 6.0);
+        }
+        self.text("GENERAL TIME", 1922.0, 297.0, 7.0, PAPER);
+        self.text("HOURS", 1922.0, 338.0, 9.0, PAPER);
+        self.text("AND TENTHS", 1922.0, 350.0, 7.0, PAPER);
+        self.color_box(1922.5, 320.0, 32.0, 10.0, 0x34373a);
         for i in 0..self.meter.len() {
-            self.meter[i] = self.glyph('0', 758.6 + 5.2 * i as f32, 186.0, 6.4, INK);
+            self.meter[i] = self.glyph('0', 1898.0 + 12.0 * i as f32, 320.0, 15.0, PAPER);
         }
-        let modes = [
-            (690.0, "LOAD", AMBER),
-            (708.5, "PHASE", AMBER),
-            (727.0, "STEP", AMBER),
-            (746.0, "MODE", AMBER),
-            (766.0, "RUN", GREEN),
+        self.text("MODE", 1778.0, 387.0, 10.0, INK);
+        self.color_box(1718.0, 387.0, 38.0, 1.2, 0xd8d9d4);
+        self.color_box(1838.0, 387.0, 38.0, 1.2, 0xd8d9d4);
+        for (i, x) in [1684.0, 1747.0, 1810.0, 1876.0].into_iter().enumerate() {
+            self.lamps.modes[i] = self.jewel(x, 406.0, 17.0, AMBER);
+        }
+        self.lamps.modes[4] = self.jewel(1828.0, 341.0, 17.0, GREEN);
+        self.shape(kind::BUTTON, 1936.0, 406.0, 17.0, 17.0);
+        self.labels(
+            9.5,
+            &[
+                ("LOAD", 1684.0, 427.0),
+                ("PHASE", 1747.0, 427.0),
+                ("STEP", 1747.0, 439.0),
+                ("OP", 1810.0, 427.0),
+                ("STEP", 1810.0, 439.0),
+                ("RUN", 1876.0, 427.0),
+                ("MASTER", 1936.0, 427.0),
+                ("CLEAR", 1936.0, 439.0),
+                ("RESTART SPEED", 1716.0, 490.0),
+                ("CONTROL", 1716.0, 503.0),
+                ("PROGRAM", 1852.0, 467.0),
+                ("I", 1821.0, 511.0),
+                ("II", 1885.0, 511.0),
+            ],
+        );
+        self.shape(kind::DIAL, 1718.0, 465.0, 19.0, 19.0);
+        self.jewel(1821.0, 489.0, 17.0, GREEN);
+        self.lamps.power[2] = self.jewel(1885.0, 489.0, 17.0, GREEN);
+        for (i, x) in [1682.0, 1767.0, 1851.0, 1935.0].into_iter().enumerate() {
+            self.keys[i] = self.shape(kind::BLADE, x, 556.0, 17.0, 26.0);
+        }
+        self.labels(
+            9.5,
+            &[
+                ("STOP", 1682.0, 589.0),
+                ("PHASE", 1767.0, 589.0),
+                ("REPEAT", 1785.0, 601.0),
+                ("AUTOMATIC", 1852.0, 589.0),
+                ("RECOVERY", 1852.0, 601.0),
+                ("RESTART", 1933.0, 522.0),
+                ("START", 1933.0, 589.0),
+                ("STEP", 1933.0, 601.0),
+            ],
+        );
+        for x in [80.0, 265.0, 450.0, 632.0, 1368.0, 1558.0, 1745.0, 1932.0] {
+            self.shape(kind::SCREW, x, 617.0, 7.0, 7.0);
+        }
+        for y in [130.0, 310.0, 470.0] {
+            self.shape(kind::SCREW, 10.0, y, 8.0, 8.0);
+            self.shape(kind::SCREW, 2004.0, y, 8.0, 8.0);
+        }
+    }
+
+    /// A straight bar of metal from one point to another.
+    fn stroke(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: u32) {
+        let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+        let at = self.shape(
+            kind::STROKE,
+            (from[0] + to[0]) / 2.0,
+            (from[1] + to[1]) / 2.0,
+            dx.hypot(dy) / 2.0,
+            width / 2.0,
+        );
+        self.shapes[at].level = dy.atan2(dx);
+        self.shapes[at].data = color;
+    }
+
+    /// The maker's plaque, below the lamps.
+    fn plaque(&mut self) {
+        const RIM: u32 = 0xc9cbc6;
+        const SILVER: u32 = 0xd9dbd6;
+        self.color_box(997.0, 638.0, 265.0, 37.0, RIM);
+        self.color_box(997.0, 638.0, 257.0, 30.0, 0x55585a);
+        // Three bars to each side of the name.
+        for y in [624.0, 640.0, 656.0] {
+            for x in [779.0, 1215.0] {
+                self.color_box(x, y, 36.0, 3.5, SILVER);
+            }
+        }
+        // Wide capitals, each as the strokes of a letter on a square from 0 to 1.
+        let letters: [&[[f32; 4]]; 6] = [
+            // U
+            &[
+                [0.0, 0.0, 0.0, 0.8],
+                [0.0, 0.8, 0.2, 1.0],
+                [0.2, 1.0, 0.8, 1.0],
+                [0.8, 1.0, 1.0, 0.8],
+                [1.0, 0.8, 1.0, 0.0],
+            ],
+            // N
+            &[
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 1.0],
+                [1.0, 1.0, 1.0, 0.0],
+            ],
+            // I
+            &[[0.5, 0.0, 0.5, 1.0]],
+            // V
+            &[[0.0, 0.0, 0.5, 1.0], [0.5, 1.0, 1.0, 0.0]],
+            // A
+            &[
+                [0.0, 1.0, 0.5, 0.0],
+                [0.5, 0.0, 1.0, 1.0],
+                [0.22, 0.66, 0.78, 0.66],
+            ],
+            // C
+            &[
+                [1.0, 0.18, 0.8, 0.0],
+                [0.8, 0.0, 0.22, 0.0],
+                [0.22, 0.0, 0.0, 0.25],
+                [0.0, 0.25, 0.0, 0.75],
+                [0.0, 0.75, 0.22, 1.0],
+                [0.22, 1.0, 0.8, 1.0],
+                [0.8, 1.0, 1.0, 0.82],
+            ],
         ];
-        for (i, (x, name, color)) in modes.into_iter().enumerate() {
-            self.lamps.modes[i] = self.lamp(kind::DARK_LAMP, x, 219.5, 5.4, color);
-            self.text(name, x, 228.5, 3.2, INK);
-        }
-        self.shape(kind::DIAL, 703.0, 240.0, 9.0, 9.0);
-        self.text("SPEED", 703.0, 256.0, 4.0, INK);
-        for (x, name) in [(740.5, "MASTER"), (763.8, "CLEAR")] {
-            self.shape(kind::BUTTON, x, 252.0, 5.4, 5.4);
-            self.text(name, x, 262.0, 3.6, INK);
-        }
-        for (x, name) in [
-            (689.0, "STOP"),
-            (720.5, "REPEAT"),
-            (752.5, "RECOVERY"),
-            (785.8, "START"),
-        ] {
-            self.shape(kind::TOGGLE, x, 279.5, 6.0, 9.0);
-            self.text(name, x, 294.0, 3.8, INK);
+        let mut left = 855.0;
+        for (i, strokes) in letters.into_iter().enumerate() {
+            // The I takes less room than the others.
+            let width = if i == 2 { 9.0 } else { 36.0 };
+            let place = |x: f32, y: f32| [left + x * width, 622.0 + y * 32.0];
+            for &[x1, y1, x2, y2] in strokes {
+                self.stroke(place(x1, y1), place(x2, y2), 8.5, SILVER);
+            }
+            left += width + 17.0;
         }
     }
 
@@ -453,7 +731,7 @@ fn group_style(group: usize) -> u32 {
     }
 }
 
-/// Dark lettering on the panel, and pale lettering on dark things.
+/// The white lettering of the panel, and the fainter lettering on dark things.
 const INK: u32 = 0;
 const PAPER: u32 = 1;
 
@@ -481,6 +759,7 @@ fn font(c: char) -> [u8; 7] {
         'S' => [15, 16, 16, 14, 1, 1, 30],
         'T' => [31, 4, 4, 4, 4, 4, 4],
         'U' => [17, 17, 17, 17, 17, 17, 14],
+        '/' => [1, 1, 2, 4, 8, 16, 16],
         'V' => [17, 17, 17, 17, 17, 10, 4],
         'W' => [17, 17, 17, 21, 21, 21, 10],
         'X' => [17, 17, 10, 4, 10, 17, 17],
@@ -516,6 +795,7 @@ mod tests {
             (9, 9)
         );
         assert_eq!(panel.lamps.control.len(), 31);
+        assert_eq!(panel.lamps.ends.len(), 12);
         assert_eq!(panel.lit.len(), panel.lamps.count);
     }
 }

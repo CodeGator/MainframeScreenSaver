@@ -42,7 +42,13 @@ fn vs(@builtin(vertex_index) i: u32, s: Shape) -> Point {
     // A little over, for the soft edge and shadow.
     let reach = s.half + vec2f(2.5);
     let p = corner * reach;
-    let pixel = frame.origin + (s.pos + p - frame.view) * frame.scale;
+    // A stroke is turned to lie along its own line.
+    var turned = p;
+    if s.kind == 13u {
+        let along = vec2f(cos(s.level), sin(s.level));
+        turned = vec2f(along.x * p.x - along.y * p.y, along.y * p.x + along.x * p.y);
+    }
+    let pixel = frame.origin + (s.pos + turned - frame.view) * frame.scale;
     var out: Point;
     out.at = vec4f(pixel.x / frame.res.x * 2.0 - 1.0, 1.0 - pixel.y / frame.res.y * 2.0, 0.0, 1.0);
     out.p = p;
@@ -51,7 +57,7 @@ fn vs(@builtin(vertex_index) i: u32, s: Shape) -> Point {
     out.level = s.level;
     out.data = s.data;
     out.extra = s.extra;
-    out.world = s.pos + p;
+    out.world = s.pos + turned;
     return out;
 }
 
@@ -99,6 +105,10 @@ fn fs(in: Point) -> @location(0) vec4f {
         case 0u: {
             let edge = box_edge(p, in.half, 1.5);
             var c = rgb(in.data) * (0.97 + 0.06 * noise(in.world * 1.7));
+            // The face is brushed aluminium, grained from side to side.
+            if in.data == 0x8b8c89u {
+                c *= 0.95 + 0.10 * noise(in.world * vec2f(0.12, 2.6));
+            }
             let top = smoothstep(1.6, 0.0, p.y + in.half.y);
             let bottom = smoothstep(1.6, 0.0, in.half.y - p.y);
             c += 0.16 * top - 0.16 * bottom;
@@ -132,7 +142,12 @@ fn fs(in: Point) -> @location(0) vec4f {
         case 4u: {
             let nut = d - r * 0.95;
             var out = paint(vec3f(0.70, 0.71, 0.69) + 0.2 * up, inside(nut), in.world);
-            let tip = vec2f(0.0, select(r * 0.95, -r * 0.95, in.level > 0.5));
+            var tip = vec2f(-r * 0.55, r * 0.95);
+            if in.level > 1.5 {
+                tip = vec2f(r * 1.25, r * 0.1);
+            } else if in.level > 0.5 {
+                tip = vec2f(-r * 0.3, -r * 1.05);
+            }
             let along = clamp(dot(p, tip) / dot(tip, tip), 0.0, 1.0);
             let lever = length(p - tip * along) - r * (0.22 + 0.16 * along);
             let c = vec3f(0.82, 0.83, 0.82) - 0.35 * p.x / r;
@@ -192,7 +207,7 @@ fn fs(in: Point) -> @location(0) vec4f {
                 }
             }
             let pale = (in.data >> 24u) == 1u;
-            let c = select(vec3f(0.07, 0.08, 0.09), vec3f(0.82, 0.83, 0.80), pale);
+            let c = select(vec3f(0.94, 0.95, 0.91), vec3f(0.78, 0.79, 0.76), pale);
             return paint(c, cover, in.world);
         }
         // A fuse cap.
@@ -200,6 +215,54 @@ fn fs(in: Point) -> @location(0) vec4f {
             var out = paint(vec3f(0.0), 0.35 * inside(length(p - vec2f(1.0, 2.0)) - r), in.world);
             let c = vec3f(0.09, 0.09, 0.10) + 0.13 * up * d / r;
             return over(out, c * room_light(in.world) * frame.fade, inside(d - r) * frame.fade);
+        }
+        // A colored jewel in a black bezel.
+        case 11u: {
+            var out = paint(vec3f(0.0), 0.35 * inside(length(p - vec2f(1.0, 2.0)) - r), in.world);
+            let bezel = vec3f(0.07, 0.07, 0.08) + 0.12 * up * d / r;
+            out = over(out, bezel * room_light(in.world) * frame.fade, inside(d - r) * frame.fade);
+            let tint = rgb(in.data);
+            var dome = tint * (0.24 + 0.08 * up) * room_light(in.world);
+            dome += smoothstep(r * 0.32, 0.0, length(p - vec2f(-0.2, -0.28) * r)) * 0.4 * frame.room;
+            let core = smoothstep(r * 0.6, 0.0, d);
+            dome = mix(dome, tint * (0.8 + 0.3 * core) + vec3f(core * core * 0.5), in.level);
+            return over(out, dome * frame.fade, inside(d - r * 0.7) * frame.fade);
+        }
+        // A fuse holder's knurled gray cap.
+        case 12u: {
+            var out = paint(vec3f(0.0), 0.35 * inside(length(p - vec2f(1.5, 2.0)) - r), in.world);
+            var c = vec3f(0.36, 0.36, 0.34) + 0.16 * up * d / r;
+            if d < r * 0.7 {
+                c = vec3f(0.66, 0.66, 0.62);
+                let around = atan2(p.y, p.x) * 1.91;
+                if abs(d - r * 0.46) < r * 0.09 && fract(around) < 0.5 {
+                    c *= 0.45;
+                }
+            }
+            if d < r * 0.13 {
+                c = vec3f(0.12);
+            }
+            return over(out, c * room_light(in.world) * frame.fade, inside(d - r) * frame.fade);
+        }
+        // A raised bar of bright metal, with round ends.
+        case 13u: {
+            let q = vec2f(max(abs(p.x) - in.half.x, 0.0), p.y);
+            let c = rgb(in.data) * (0.95 + 0.08 * noise(in.world * 2.0));
+            return paint(c, inside(length(q) - in.half.y), in.world);
+        }
+        // A spring loaded switch with a flat blade, up unless it is pressed.
+        case 14u: {
+            var out = paint(vec3f(0.70, 0.71, 0.69) + 0.2 * up, inside(d - r * 0.95), in.world);
+            out = over(out, vec3f(0.12) * frame.fade, inside(d - r * 0.5) * frame.fade);
+            // Seen from in front, the blade reaches a little way up, or down when held.
+            let way = select(-1.0, 1.0, in.level > 0.5);
+            let along = p.y * way;
+            let half_width = r * (0.26 + 0.2 * clamp(along / (r * 1.4), 0.0, 1.0));
+            let blade = box_edge(vec2f(p.x, along - r * 0.62), vec2f(half_width, r * 0.78), 1.2);
+            var c = vec3f(0.80, 0.81, 0.80) - 0.25 * p.x / r;
+            // Its end catches the light.
+            c += 0.18 * smoothstep(r * 0.95, r * 1.35, along);
+            return over(out, c * room_light(in.world) * frame.fade, inside(blade) * frame.fade);
         }
         // Light spilling from a lamp onto the panel around it.
         default: {

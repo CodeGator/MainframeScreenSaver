@@ -40,7 +40,7 @@ words moving in and out of memory. To the right are the power and operating cont
 of hours on.
 
 The lamps are a likeness from a sailor's memory of the machine, not an emulation of it. The layout
-follows a photograph of the console, and some of the lettering is approximate. The drawers under
+follows photographs of the console. The drawers under
 the panel are there to fill the screen.
 
 ## Install
@@ -108,5 +108,8 @@ while the computer is unplugged.
 ## License
 
 MIT; see [LICENSE](LICENSE).
+
+UNIVAC is a trademark of its owner. The name appears because it is on the machine this portrays;
+the project is not affiliated with or endorsed by its makers or their successors.
 
 Copyright (c) 2026 CodeGator

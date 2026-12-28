@@ -4,6 +4,11 @@
 
 use crate::panel::Lamps;
 
+/// How long the technician holds a spring loaded switch down, in seconds.
+const PRESS: f32 = 0.3;
+/// Which of those switches stops the computer, and which starts it.
+const STOP_KEY: usize = 0;
+const START_KEY: usize = 3;
 /// How long a neon lamp takes to show a change, in seconds. Nearly at once.
 const LAMP_LAG: f32 = 0.012;
 const WORD: u32 = (1 << 30) - 1;
@@ -63,6 +68,8 @@ pub struct Machine {
     control: u32,
     /// The disconnect, jump and stop switches, as the technician has left them.
     pub switches: u16,
+    /// Seconds each spring loaded switch has still to be held down.
+    keys: [f32; 4],
     /// Where each of the two selector knobs points, from 0 to 3.
     pub knobs: [u8; 2],
     levels: Vec<f32>,
@@ -86,6 +93,7 @@ impl Machine {
             control: 0,
             switches: 0,
             knobs: [0, 1],
+            keys: [0.0; 4],
             levels: vec![0.0; lamps.count],
             on: vec![0.0; lamps.count],
         };
@@ -118,6 +126,15 @@ impl Machine {
             }
             self.channels = [0; 9];
             self.control = 0;
+        }
+        // Some jobs are stopped and started by hand, the rest run on by themselves.
+        let key = if job == Job::Quiet {
+            STOP_KEY
+        } else {
+            START_KEY
+        };
+        if self.random.chance(0.6) {
+            self.keys[key] = PRESS;
         }
         // Now and then the technician reaches over while the machine is changing jobs.
         if job != Job::Quiet && self.random.chance(0.25) {
@@ -155,6 +172,11 @@ impl Machine {
             Job::Quiet
         };
         self.start(job);
+    }
+
+    /// Whether each spring loaded switch is being held down.
+    pub fn pressed(&self) -> [bool; 4] {
+        self.keys.map(|left| left > 0.0)
     }
 
     /// One step of the computer.
@@ -287,22 +309,34 @@ impl Machine {
         }
         // Disconnect, jump and the three stops, lit by their switches.
         let s = self.switches;
+        // Disconnect, jump, stops four to seven, and any stop at all.
         let thrown = [
             s & 0b111 != 0,
             s & 0b111_000 != 0,
-            s >> 6 != 0,
+            false,
             s & 1 << 6 != 0,
             s & 1 << 7 != 0,
             s & 1 << 8 != 0,
-            false,
+            s >> 6 != 0,
         ];
         for (&id, lit) in lamps.marks.iter().zip(thrown) {
             add(id, lit);
         }
         add(lamps.modes[3], true);
         add(lamps.modes[4], busy);
-        add(lamps.power[0], true);
-        add(lamps.power[1], true);
+
+        // The lamp at the end of each register row shows that the row holds something.
+        let rows = [self.upper[2], self.upper[3], self.long[0]]
+            .into_iter()
+            .chain(self.short)
+            .chain(self.long[1..].iter().copied());
+        for (word, &id) in rows.zip(&lamps.ends) {
+            add(id, word != 0);
+        }
+        // Power and program lamps glow steadily, and more softly than the rest.
+        for id in lamps.power {
+            on[id] += seconds * 0.5;
+        }
     }
 
     /// Runs on for `seconds`, and gives each lamp's brightness, from 0 to 1.
@@ -327,6 +361,10 @@ impl Machine {
             self.left -= slice;
             todo -= slice;
         }
+        // Let go, and the springs put the switches back.
+        self.keys
+            .iter_mut()
+            .for_each(|left| *left = (*left - seconds).max(0.0));
         let follow = 1.0 - (-seconds / LAMP_LAG).exp();
         for (level, &on) in self.levels.iter_mut().zip(&self.on) {
             *level += (on / seconds - *level) * follow;
@@ -339,6 +377,25 @@ impl Machine {
 mod tests {
     use super::*;
     use crate::panel::Panel;
+
+    #[test]
+    fn switches_spring_back() {
+        let panel = Panel::new();
+        let mut machine = Machine::new(7, &panel.lamps);
+        let (mut presses, mut held, mut longest) = (0, 0, 0);
+        for _ in 0..60 * 600 {
+            machine.advance(&panel.lamps, 1.0 / 60.0);
+            if machine.pressed().contains(&true) {
+                presses += usize::from(held == 0);
+                held += 1;
+                longest = longest.max(held);
+            } else {
+                held = 0;
+            }
+        }
+        assert!(presses > 10, "{presses}");
+        assert!(longest < 30, "{longest}");
+    }
 
     #[test]
     fn goes_quiet_between_jobs() {

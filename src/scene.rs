@@ -138,8 +138,11 @@ impl Scene {
         for (&at, knob) in self.panel.pointers.iter().zip(self.machine.knobs) {
             self.panel.shapes[at].level = (f32::from(knob) - 1.5) * 0.65;
         }
+        for (&at, down) in self.panel.keys.iter().zip(self.machine.pressed()) {
+            self.panel.shapes[at].level = f32::from(down);
+        }
         // The meter carries on from a well used machine, in tenths of an hour.
-        let tenths = 41_873 + (time / 360.0) as u32;
+        let tenths = 49_920 + (time / 360.0) as u32;
         for (i, at) in self.panel.meter.into_iter().enumerate() {
             let digit = tenths / 10u32.pow(4 - i as u32) % 10;
             self.panel
