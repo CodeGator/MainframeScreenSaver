@@ -19,7 +19,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const NAME: &str = "MainframeScreenSaver";
 const REPOSITORY: &str = "github.com/CodeGator/MainframeScreenSaver";
-const TAGLINE: &str = "At the console of a 1960s computer.";
+const TAGLINE: &str = "The control panel of the Univac CP642B.";
 const COPYRIGHT: &str = "\u{a9} 2026 by CodeGator.";
 const CONTRIBUTORS: &str = include_str!("../CONTRIBUTORS.md");
 const LICENSE: &str = include_str!("../LICENSE");

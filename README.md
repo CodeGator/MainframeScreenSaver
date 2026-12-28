@@ -66,7 +66,7 @@ To build the installer (`.msi`), run `tools\build-installer.ps1`. It needs the W
 
 | Switch | Does |
 | --- | --- |
-| `/s` | Run full screen on every monitor |
+| `/s` | Run full screen: the panel on the main monitor, and the others black |
 | `/p <handle>` | Draw in the preview box |
 | `/c` or none | Show the settings |
 

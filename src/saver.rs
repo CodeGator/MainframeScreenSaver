@@ -1,4 +1,5 @@
-//! The screen saver windows: one per monitor, or one inside the preview box.
+//! The screen saver windows: one per monitor, or one inside the preview box. The panel shows on the
+//! main monitor, and the others stay black.
 
 use crate::gpu::{Gpu, pick_format};
 use crate::host;
@@ -34,6 +35,8 @@ struct Display {
     scene: Scene,
     /// The window's size in pixels.
     size: (u32, u32),
+    /// Whether this window stays black.
+    dark: bool,
 }
 
 /// A surface on one of our windows.
@@ -97,6 +100,7 @@ impl Display {
             config,
             scene,
             size,
+            dark: false,
         };
         display.resize(gpu, options.detail());
         Ok(display)
@@ -121,6 +125,7 @@ impl Display {
             Success(frame) | Suboptimal(frame) => {
                 let view = frame.texture.create_view(&Default::default());
                 let size = (self.config.width, self.config.height);
+                let light = if self.dark { 0.0 } else { light };
                 self.scene.draw(gpu, &view, size, time, light);
                 gpu.queue.present(frame);
                 true
@@ -159,7 +164,6 @@ pub fn run(options: &Options, turn: &Turn) -> Result<(), String> {
     }
     let gpu = Gpu::new()?;
     let mut displays = Vec::new();
-    // Every monitor shows the same computer.
     let seed = clock_seed();
     for &bounds in &monitors {
         let window = create(
@@ -168,16 +172,23 @@ pub fn run(options: &Options, turn: &Turn) -> Result<(), String> {
             bounds,
             null_mut(),
         )?;
-        displays.push(Display::new(&gpu, options, window, seed)?);
+        let mut display = Display::new(&gpu, options, window, seed)?;
+        display.dark = !is_main(&bounds);
+        displays.push(display);
     }
     for display in &displays {
         // SAFETY: A handle that is stale or null only makes the call fail.
         unsafe { ShowWindow(display.window, SW_SHOW) };
     }
-    if let Some(display) = displays.first() {
+    if let Some(display) = displays.iter().find(|d| !d.dark) {
         take_focus(display.window);
     }
     play(&gpu, displays, options, Some(turn))
+}
+
+/// Whether these bounds are the main monitor's, which Windows always puts at the origin.
+fn is_main(bounds: &RECT) -> bool {
+    bounds.left == 0 && bounds.top == 0
 }
 
 /// Brings a window to the front and gives it the keyboard. Windows refuses
@@ -474,5 +485,24 @@ pub fn report(result: Result<(), String>) {
         error_box(&format!(
             "Failed to show the screen saver!\nError: {message}"
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_monitor_at_the_origin_is_the_main_one() {
+        let at = |left, top| RECT {
+            left,
+            top,
+            right: left + 1920,
+            bottom: top + 1080,
+        };
+        assert!(is_main(&at(0, 0)));
+        for (left, top) in [(1920, 0), (-1920, 0), (0, -1080), (0, 1080)] {
+            assert!(!is_main(&at(left, top)), "{left},{top}");
+        }
     }
 }
