@@ -1,7 +1,7 @@
 # MainframeScreenSaver
 
-A screen saver for Windows, written in Rust: sit at the console of a UNIVAC CP-642B / AN/USQ-20,
-a Navy computer of the 1960s, and watch it work. It is drawn as it runs, so the lights never fall
+A Windows screen saver, written in Rust, depicting the control panel for a mainframe that went
+into service in March of 1961. It is drawn as it runs, so the lights never fall
 into the same pattern twice.
 
 <p align="center">
